@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Github, Brain, Layers, Zap } from "lucide-react";
+import { Sparkles, Brain, Layers, Zap } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import ImageUpload from "@/components/ImageUpload";
 import ClassificationResults, { type ClassificationResult } from "@/components/ClassificationResults";
 import PipelineSteps from "@/components/PipelineSteps";
@@ -12,6 +13,7 @@ const Index = () => {
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [activeStep, setActiveStep] = useState(-1);
   const resultRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   const handleImageSelect = async (_file: File, dataUrl: string) => {
     setPreview(dataUrl);
@@ -19,15 +21,24 @@ const Index = () => {
     setIsClassifying(true);
     setActiveStep(0);
 
-    // Animate pipeline steps
     const stepDelays = [0, 400, 800, 1200, 1600];
     stepDelays.forEach((delay, i) => {
       setTimeout(() => setActiveStep(i), delay);
     });
 
-    const res = await classifyImage(dataUrl);
-    setResult(res);
-    setIsClassifying(false);
+    try {
+      const res = await classifyImage(dataUrl);
+      setResult(res);
+    } catch (err) {
+      toast({
+        title: "Classification Failed",
+        description: err instanceof Error ? err.message : "Something went wrong",
+        variant: "destructive",
+      });
+      setActiveStep(-1);
+    } finally {
+      setIsClassifying(false);
+    }
   };
 
   const handleClear = () => {
