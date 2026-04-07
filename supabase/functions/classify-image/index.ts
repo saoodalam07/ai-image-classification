@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
         headers: { Authorization: `Bearer ${HF_API_KEY}` },
         body: binaryData,
       }),
-      fetch("https://router.huggingface.co/hf-inference/models/microsoft/resnet-50", {
+      fetch("https://api-inference.huggingface.co/models/microsoft/resnet-50", {
         method: "POST",
         headers: { Authorization: `Bearer ${HF_API_KEY}` },
         body: binaryData,
