@@ -73,12 +73,12 @@ Deno.serve(async (req) => {
     const [cnnResponse, xgboostResponse] = await Promise.all([
       fetch("https://router.huggingface.co/hf-inference/models/google/vit-base-patch16-224", {
         method: "POST",
-        headers: { Authorization: `Bearer ${HF_API_KEY}` },
+        headers: { Authorization: `Bearer ${HF_API_KEY}`, "Content-Type": "application/octet-stream" },
         body: binaryData,
       }),
       fetch("https://router.huggingface.co/hf-inference/models/microsoft/resnet-50", {
         method: "POST",
-        headers: { Authorization: `Bearer ${HF_API_KEY}` },
+        headers: { Authorization: `Bearer ${HF_API_KEY}`, "Content-Type": "application/octet-stream" },
         body: binaryData,
       }),
     ]);
