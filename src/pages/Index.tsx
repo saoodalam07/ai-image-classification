@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Github, Brain, Layers, Zap } from "lucide-react";
+import { Sparkles, Brain, Layers, Zap } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import ImageUpload from "@/components/ImageUpload";
 import ClassificationResults, { type ClassificationResult } from "@/components/ClassificationResults";
 import PipelineSteps from "@/components/PipelineSteps";
