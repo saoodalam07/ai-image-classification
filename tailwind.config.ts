@@ -47,6 +47,11 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        cnn: "hsl(var(--cnn-color))",
+        xgboost: "hsl(var(--xgboost-color))",
+        cat: "hsl(var(--cat-color))",
+        dog: "hsl(var(--dog-color))",
+        bird: "hsl(var(--bird-color))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
