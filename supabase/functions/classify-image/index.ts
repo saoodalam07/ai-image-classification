@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
     // Model 1: google/vit-base-patch16-224 (Vision Transformer - acts as our "CNN")
     // Model 2: microsoft/resnet-50 (ResNet - acts as our "XGBoost" feature-based classifier)
     const [cnnResponse, xgboostResponse] = await Promise.all([
-      fetch("https://router.huggingface.co/hf-inference/models/google/vit-base-patch16-224", {
+      fetch("https://api-inference.huggingface.co/models/google/vit-base-patch16-224", {
         method: "POST",
         headers: { Authorization: `Bearer ${HF_API_KEY}` },
         body: binaryData,
