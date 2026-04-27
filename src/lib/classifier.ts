@@ -20,5 +20,6 @@ export async function classifyImage(imageDataUrl: string): Promise<Classificatio
     final: data.final,
     prediction: data.prediction,
     processingTime: data.processingTime,
+    reason: data.reason,
   };
 }
