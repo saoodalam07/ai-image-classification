@@ -1,18 +1,20 @@
-import { Cat, Dog, Bird, Brain, TreePine } from "lucide-react";
+import { Cat, Dog, Bird, Brain, TreePine, AlertCircle } from "lucide-react";
 import ConfidenceBar from "./ConfidenceBar";
 
 export interface ClassificationResult {
   cnn: { cat: number; dog: number; bird: number };
   xgboost: { cat: number; dog: number; bird: number };
   final: { cat: number; dog: number; bird: number };
-  prediction: "cat" | "dog" | "bird";
+  prediction: "cat" | "dog" | "bird" | "none";
   processingTime: number;
+  reason?: string;
 }
 
 const icons = {
   cat: Cat,
   dog: Dog,
   bird: Bird,
+  none: AlertCircle,
 };
 
 const labelColors: Record<string, string> = {
@@ -28,6 +30,28 @@ const predictionBorders: Record<string, string> = {
 };
 
 const ClassificationResults = ({ result }: { result: ClassificationResult }) => {
+  if (result.prediction === "none") {
+    return (
+      <div className="space-y-5 animate-float-up">
+        <div className="glass-card p-5 border border-destructive/40">
+          <div className="flex items-start gap-4">
+            <div className="p-3 rounded-xl bg-destructive/15">
+              <AlertCircle className="w-8 h-8 text-destructive" />
+            </div>
+            <div className="flex-1">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider">No match</p>
+              <p className="text-2xl font-bold text-foreground">Not a cat, dog, or bird</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                {result.reason || "This model only classifies images of cats, dogs, or birds. Please upload a clear image of one of these animals."}
+              </p>
+              <p className="text-xs text-muted-foreground mt-2 font-mono">{result.processingTime}ms</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const PredIcon = icons[result.prediction];
   const confidence = result.final[result.prediction];
 
