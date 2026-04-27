@@ -1,18 +1,20 @@
-import { Cat, Dog, Bird, Brain, TreePine } from "lucide-react";
+import { Cat, Dog, Bird, Brain, TreePine, AlertCircle } from "lucide-react";
 import ConfidenceBar from "./ConfidenceBar";
 
 export interface ClassificationResult {
   cnn: { cat: number; dog: number; bird: number };
   xgboost: { cat: number; dog: number; bird: number };
   final: { cat: number; dog: number; bird: number };
-  prediction: "cat" | "dog" | "bird";
+  prediction: "cat" | "dog" | "bird" | "none";
   processingTime: number;
+  reason?: string;
 }
 
 const icons = {
   cat: Cat,
   dog: Dog,
   bird: Bird,
+  none: AlertCircle,
 };
 
 const labelColors: Record<string, string> = {
