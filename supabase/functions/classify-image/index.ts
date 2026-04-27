@@ -25,20 +25,50 @@ Deno.serve(async (req) => {
 
     const startTime = Date.now();
 
-    // Extract base64 data and mime type
     const mimeMatch = image.match(/^data:(image\/[^;]+);base64,/);
     const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
     const base64Data = image.replace(/^data:image\/[^;]+;base64,/, "");
 
-    // Use two different prompts to simulate CNN and XGBoost pipeline
-    const classifyPrompt = (approach: string) => `You are an image classification model (${approach}). 
-Classify this image as one of: cat, dog, or bird.
-Return ONLY a JSON object with these exact fields:
-{"prediction": "cat"|"dog"|"bird", "cat": <0-100>, "dog": <0-100>, "bird": <0-100>}
-where the numbers are confidence percentages that sum to 100.
-Be precise and base your answer on the image content. Return ONLY the JSON, no other text.`;
+    // Step 1: Detection gate — does the image actually contain a cat, dog, or bird?
+    const detectionPrompt = `You are a strict visual detector. Look carefully at this image.
+Decide whether the MAIN subject of the image is clearly a real cat, a real dog, or a real bird (including illustrations/photos of these animals).
+Anything else (humans, other animals like horses/cows/fish, objects, landscapes, food, vehicles, plants, abstract images, blank images, etc.) must be marked as NOT one of these classes.
+Return ONLY a JSON object:
+{"contains_target": true|false, "detected": "cat"|"dog"|"bird"|"none", "reason": "<short reason>"}
+No other text.`;
 
-    // Run two "model" calls in parallel with different prompts
+    const detection = await callLovableAIRaw(
+      LOVABLE_API_KEY,
+      detectionPrompt,
+      base64Data,
+      mimeType,
+      "google/gemini-2.5-flash",
+    );
+    const detectionParsed = parseDetection(detection);
+
+    // If image clearly doesn't contain a cat, dog, or bird → return "none" early
+    if (!detectionParsed.contains_target || detectionParsed.detected === "none") {
+      const processingTime = Date.now() - startTime;
+      return new Response(JSON.stringify({
+        cnn: { cat: 0, dog: 0, bird: 0 },
+        xgboost: { cat: 0, dog: 0, bird: 0 },
+        final: { cat: 0, dog: 0, bird: 0 },
+        prediction: "none",
+        processingTime,
+        reason: detectionParsed.reason || "No cat, dog, or bird detected in the image.",
+        rawLabels: { cnn: ["none"], xgboost: ["none"] },
+      }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Step 2: Classification — only when target animal is confirmed present
+    const classifyPrompt = (approach: string) => `You are an image classification model (${approach}).
+The image has been confirmed to contain a cat, dog, or bird. Classify which one.
+Return ONLY a JSON object:
+{"prediction": "cat"|"dog"|"bird", "cat": <0-100>, "dog": <0-100>, "bird": <0-100>}
+The numbers are confidence percentages that sum to 100. Return ONLY the JSON.`;
+
     const [cnnResult, xgboostResult] = await Promise.all([
       callLovableAI(LOVABLE_API_KEY, classifyPrompt("CNN/Vision Transformer"), base64Data, mimeType, "google/gemini-2.5-flash"),
       callLovableAI(LOVABLE_API_KEY, classifyPrompt("XGBoost/Feature Extraction"), base64Data, mimeType, "google/gemini-2.5-flash-lite"),
@@ -49,7 +79,6 @@ Be precise and base your answer on the image content. Return ONLY the JSON, no o
     const cnn = parseScores(cnnResult);
     const xgboost = parseScores(xgboostResult);
 
-    // Ensemble: 60% CNN, 40% XGBoost
     const final = {
       cat: cnn.cat * 0.6 + xgboost.cat * 0.4,
       dog: cnn.dog * 0.6 + xgboost.dog * 0.4,
@@ -80,13 +109,13 @@ Be precise and base your answer on the image content. Return ONLY the JSON, no o
   }
 });
 
-async function callLovableAI(
+async function callLovableAIRaw(
   apiKey: string,
   prompt: string,
   base64Image: string,
   mimeType: string,
   model: string,
-): Promise<{ prediction: string; cat: number; dog: number; bird: number }> {
+): Promise<string> {
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -100,10 +129,7 @@ async function callLovableAI(
           role: "user",
           content: [
             { type: "text", text: prompt },
-            {
-              type: "image_url",
-              image_url: { url: `data:${mimeType};base64,${base64Image}` },
-            },
+            { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64Image}` } },
           ],
         },
       ],
@@ -120,12 +146,39 @@ async function callLovableAI(
 
   const data = await response.json();
   const content = data.choices?.[0]?.message?.content || "";
-  console.log(`Model ${model} response: ${content}`);
+  console.log(`Detection model ${model} response: ${content}`);
+  return content;
+}
+
+function parseDetection(content: string): { contains_target: boolean; detected: string; reason: string } {
+  const jsonMatch = content.match(/\{[\s\S]*?\}/);
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const detected = String(parsed.detected || "none").toLowerCase();
+      const valid = ["cat", "dog", "bird"].includes(detected);
+      return {
+        contains_target: Boolean(parsed.contains_target) && valid,
+        detected: valid ? detected : "none",
+        reason: String(parsed.reason || ""),
+      };
+    } catch { /* fall through */ }
+  }
+  return { contains_target: false, detected: "none", reason: "Could not parse detector response." };
+}
+
+async function callLovableAI(
+  apiKey: string,
+  prompt: string,
+  base64Image: string,
+  mimeType: string,
+  model: string,
+): Promise<{ prediction: string; cat: number; dog: number; bird: number }> {
+  const content = await callLovableAIRaw(apiKey, prompt, base64Image, mimeType, model);
   return parseModelResponse(content);
 }
 
 function parseModelResponse(content: string): { prediction: string; cat: number; dog: number; bird: number } {
-  // Extract JSON from response
   const jsonMatch = content.match(/\{[^}]+\}/);
   if (jsonMatch) {
     try {
@@ -138,7 +191,6 @@ function parseModelResponse(content: string): { prediction: string; cat: number;
       };
     } catch { /* fall through */ }
   }
-  // Fallback
   return { prediction: "cat", cat: 33.33, dog: 33.33, bird: 33.34 };
 }
 
