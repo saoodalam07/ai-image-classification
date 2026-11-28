@@ -9,9 +9,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    if (!GEMINI_API_KEY) {
+      return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -37,12 +37,12 @@ Return ONLY a JSON object:
 {"contains_target": true|false, "detected": "cat"|"dog"|"bird"|"none", "reason": "<short reason>"}
 No other text.`;
 
-    const detection = await callLovableAIRaw(
-      LOVABLE_API_KEY,
+    const detection = await callGeminiRaw(
+      GEMINI_API_KEY,
       detectionPrompt,
       base64Data,
       mimeType,
-      "google/gemini-2.5-flash",
+      "gemini-2.5-flash",
     );
     const detectionParsed = parseDetection(detection);
 
@@ -70,8 +70,8 @@ Return ONLY a JSON object:
 The numbers are confidence percentages that sum to 100. Return ONLY the JSON.`;
 
     const [cnnResult, xgboostResult] = await Promise.all([
-      callLovableAI(LOVABLE_API_KEY, classifyPrompt("CNN/Vision Transformer"), base64Data, mimeType, "google/gemini-2.5-flash"),
-      callLovableAI(LOVABLE_API_KEY, classifyPrompt("XGBoost/Feature Extraction"), base64Data, mimeType, "google/gemini-2.5-flash-lite"),
+      callGemini(GEMINI_API_KEY, classifyPrompt("CNN/Vision Transformer"), base64Data, mimeType, "gemini-2.5-flash"),
+      callGemini(GEMINI_API_KEY, classifyPrompt("XGBoost/Feature Extraction"), base64Data, mimeType, "gemini-2.5-flash-lite"),
     ]);
 
     const processingTime = Date.now() - startTime;
@@ -109,14 +109,14 @@ The numbers are confidence percentages that sum to 100. Return ONLY the JSON.`;
   }
 });
 
-async function callLovableAIRaw(
+async function callGeminiRaw(
   apiKey: string,
   prompt: string,
   base64Image: string,
   mimeType: string,
   model: string,
 ): Promise<string> {
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${apiKey}`,
@@ -134,13 +134,14 @@ async function callLovableAIRaw(
         },
       ],
       temperature: 0.1,
-      max_tokens: 200,
+      max_tokens: 1024,
+      reasoning_effort: "none",
     }),
   });
 
   if (!response.ok) {
     const errText = await response.text();
-    console.error(`Lovable AI error (${response.status}): ${errText}`);
+    console.error(`Gemini API error (${response.status}): ${errText}`);
     throw new Error(`AI model returned ${response.status}: ${errText}`);
   }
 
@@ -167,14 +168,14 @@ function parseDetection(content: string): { contains_target: boolean; detected: 
   return { contains_target: false, detected: "none", reason: "Could not parse detector response." };
 }
 
-async function callLovableAI(
+async function callGemini(
   apiKey: string,
   prompt: string,
   base64Image: string,
   mimeType: string,
   model: string,
 ): Promise<{ prediction: string; cat: number; dog: number; bird: number }> {
-  const content = await callLovableAIRaw(apiKey, prompt, base64Image, mimeType, model);
+  const content = await callGeminiRaw(apiKey, prompt, base64Image, mimeType, model);
   return parseModelResponse(content);
 }
 
