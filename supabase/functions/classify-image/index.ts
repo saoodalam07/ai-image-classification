@@ -29,24 +29,22 @@ Deno.serve(async (req) => {
     const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
     const base64Data = image.replace(/^data:image\/[^;]+;base64,/, "");
 
-    // Step 1: Detection gate — does the image actually contain a cat, dog, or bird?
-    const detectionPrompt = `You are a strict visual detector. Look carefully at this image.
-Decide whether the MAIN subject of the image is clearly a real cat, a real dog, or a real bird (including illustrations/photos of these animals).
-Anything else (humans, other animals like horses/cows/fish, objects, landscapes, food, vehicles, plants, abstract images, blank images, etc.) must be marked as NOT one of these classes.
-Return ONLY a JSON object:
-{"contains_target": true|false, "detected": "cat"|"dog"|"bird"|"none", "reason": "<short reason>"}
-No other text.`;
+    // Single fast call: detect + classify together
+    const prompt = `You are an expert visual classifier. Examine the whole image carefully before answering.
+Task: decide whether the MAIN subject (the largest or most central living subject) is a real cat, a real dog, or a real bird. Photos and realistic illustrations of these animals count.
+Rules:
+- Cats include kittens and big cats only if they are domestic-style cats; lions, tigers etc. are NOT targets.
+- Toys, statues, cartoons of other things, humans, other animals, objects, landscapes, food, vehicles, plants, abstract or blank images are NOT targets.
+- If several animals appear, judge the most prominent one.
+- Do not guess: if the subject is unclear, set contains_target to false.
+First write a brief "reason" describing what you actually see, then give your answer.
+Return ONLY a JSON object in exactly this key order:
+{"reason": "<what you see, one short sentence>", "contains_target": true|false, "detected": "cat"|"dog"|"bird"|"none", "cat": <0-100>, "dog": <0-100>, "bird": <0-100>}
+The cat/dog/bird numbers are honest confidence percentages that sum to 100 (all 0 if not a target). No other text.`;
 
-    const detection = await callGeminiRaw(
-      GEMINI_API_KEY,
-      detectionPrompt,
-      base64Data,
-      mimeType,
-      "gemini-3.8-flash",
-    );
-    const detectionParsed = parseDetection(detection);
+    const raw = await callGeminiRaw(GEMINI_API_KEY, prompt, base64Data, mimeType, "gemini-3.8-flash");
+    const detectionParsed = parseDetection(raw);
 
-    // If image clearly doesn't contain a cat, dog, or bird → return "none" early
     if (!detectionParsed.contains_target || detectionParsed.detected === "none") {
       const processingTime = Date.now() - startTime;
       return new Response(JSON.stringify({
@@ -62,29 +60,13 @@ No other text.`;
       });
     }
 
-    // Step 2: Classification — only when target animal is confirmed present
-    const classifyPrompt = (approach: string) => `You are an image classification model (${approach}).
-The image has been confirmed to contain a cat, dog, or bird. Classify which one.
-Return ONLY a JSON object:
-{"prediction": "cat"|"dog"|"bird", "cat": <0-100>, "dog": <0-100>, "bird": <0-100>}
-The numbers are confidence percentages that sum to 100. Return ONLY the JSON.`;
-
-    const [cnnResult, xgboostResult] = await Promise.all([
-      callGemini(GEMINI_API_KEY, classifyPrompt("CNN/Vision Transformer"), base64Data, mimeType, "gemini-3.8-flash"),
-      callGemini(GEMINI_API_KEY, classifyPrompt("XGBoost/Feature Extraction"), base64Data, mimeType, "gemini-3.8-flash"),
-    ]);
-
+    const result = parseModelResponse(raw);
     const processingTime = Date.now() - startTime;
-
-    const cnn = parseScores(cnnResult);
-    const xgboost = parseScores(xgboostResult);
-
-    const final = {
-      cat: cnn.cat * 0.6 + xgboost.cat * 0.4,
-      dog: cnn.dog * 0.6 + xgboost.dog * 0.4,
-      bird: cnn.bird * 0.6 + xgboost.bird * 0.4,
-    };
-
+    const cnn = parseScores(result);
+    const xgboost = cnn;
+    const final = cnn;
+    const cnnResult = { prediction: detectionParsed.detected };
+    const xgboostResult = cnnResult;
     const prediction = final.cat >= final.dog && final.cat >= final.bird
       ? "cat"
       : final.dog >= final.bird
@@ -109,6 +91,9 @@ The numbers are confidence percentages that sum to 100. Return ONLY the JSON.`;
   }
 });
 
+const FALLBACK_MODELS = ["gemini-3.7-flash", "gemini-3.1-flash-lite"];
+const RETRY_STATUS = [429, 500, 502, 503, 504];
+
 async function callGeminiRaw(
   apiKey: string,
   prompt: string,
@@ -116,39 +101,51 @@ async function callGeminiRaw(
   mimeType: string,
   model: string,
 ): Promise<string> {
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64Image}` } },
-          ],
+  const models = [model, ...FALLBACK_MODELS.filter((m) => m !== model)];
+  let lastError = "";
+
+  for (const m of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
         },
-      ],
-      temperature: 0.1,
-      max_tokens: 1024,
-      reasoning_effort: "low",
-    }),
-  });
+        body: JSON.stringify({
+          model: m,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64Image}` } },
+              ],
+            },
+          ],
+          temperature: 0.1,
+          max_tokens: 1024,
+          reasoning_effort: "low",
+        }),
+      });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    console.error(`Gemini API error (${response.status}): ${errText}`);
-    throw new Error(`AI model returned ${response.status}: ${errText}`);
+      if (response.ok) {
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content || "";
+        console.log(`Model ${m} response: ${content}`);
+        return content;
+      }
+
+      const errText = await response.text();
+      console.error(`Gemini API error (${m}, ${response.status}): ${errText}`);
+      lastError = `AI model returned ${response.status}: ${errText}`;
+
+      if (response.status === 404) break; // model not available, try next one
+      if (!RETRY_STATUS.includes(response.status)) throw new Error(lastError);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
   }
-
-  const data = await response.json();
-  const content = data.choices?.[0]?.message?.content || "";
-  console.log(`Detection model ${model} response: ${content}`);
-  return content;
+  throw new Error(lastError || "All AI models failed");
 }
 
 function parseDetection(content: string): { contains_target: boolean; detected: string; reason: string } {
@@ -165,7 +162,7 @@ function parseDetection(content: string): { contains_target: boolean; detected: 
       };
     } catch { /* fall through */ }
   }
-  return { contains_target: false, detected: "none", reason: "Could not parse detector response." };
+  throw new Error("Could not parse model response");
 }
 
 async function callGemini(
@@ -180,7 +177,7 @@ async function callGemini(
 }
 
 function parseModelResponse(content: string): { prediction: string; cat: number; dog: number; bird: number } {
-  const jsonMatch = content.match(/\{[^}]+\}/);
+  const jsonMatch = content.match(/\{[\s\S]*?\}/);
   if (jsonMatch) {
     try {
       const parsed = JSON.parse(jsonMatch[0]);
@@ -192,7 +189,7 @@ function parseModelResponse(content: string): { prediction: string; cat: number;
       };
     } catch { /* fall through */ }
   }
-  return { prediction: "cat", cat: 33.33, dog: 33.33, bird: 33.34 };
+  throw new Error("Could not parse model response");
 }
 
 function parseScores(result: { cat: number; dog: number; bird: number }) {
