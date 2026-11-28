@@ -42,7 +42,7 @@ No other text.`;
       detectionPrompt,
       base64Data,
       mimeType,
-      "gemini-2.5-flash",
+      "gemini-3.8-flash",
     );
     const detectionParsed = parseDetection(detection);
 
@@ -70,8 +70,8 @@ Return ONLY a JSON object:
 The numbers are confidence percentages that sum to 100. Return ONLY the JSON.`;
 
     const [cnnResult, xgboostResult] = await Promise.all([
-      callGemini(GEMINI_API_KEY, classifyPrompt("CNN/Vision Transformer"), base64Data, mimeType, "gemini-2.5-flash"),
-      callGemini(GEMINI_API_KEY, classifyPrompt("XGBoost/Feature Extraction"), base64Data, mimeType, "gemini-2.5-flash-lite"),
+      callGemini(GEMINI_API_KEY, classifyPrompt("CNN/Vision Transformer"), base64Data, mimeType, "gemini-3.8-flash"),
+      callGemini(GEMINI_API_KEY, classifyPrompt("XGBoost/Feature Extraction"), base64Data, mimeType, "gemini-3.8-flash"),
     ]);
 
     const processingTime = Date.now() - startTime;
@@ -135,7 +135,7 @@ async function callGeminiRaw(
       ],
       temperature: 0.1,
       max_tokens: 1024,
-      reasoning_effort: "none",
+      reasoning_effort: "low",
     }),
   });
 
