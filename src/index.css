@@ -1,59 +1,63 @@
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/instrument-sans";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
 @layer base {
   :root {
-    --background: 220 20% 6%;
-    --foreground: 210 20% 92%;
+    /* canopy */
+    --background: 140 30% 4%;
+    --foreground: 95 30% 92%;
 
-    --card: 220 18% 10%;
-    --card-foreground: 210 20% 92%;
+    --card: 140 24% 7%;
+    --card-foreground: 95 30% 92%;
 
-    --popover: 220 18% 10%;
-    --popover-foreground: 210 20% 92%;
+    --popover: 140 24% 7%;
+    --popover-foreground: 95 30% 92%;
 
-    --primary: 165 80% 48%;
-    --primary-foreground: 220 20% 6%;
+    /* firefly: the one accent, taken from the sparks in the portal */
+    --primary: 41 82% 68%;
+    --primary-foreground: 35 60% 8%;
 
-    --secondary: 220 16% 16%;
-    --secondary-foreground: 210 20% 85%;
+    --secondary: 140 18% 14%;
+    --secondary-foreground: 95 25% 90%;
 
-    --muted: 220 14% 14%;
-    --muted-foreground: 215 15% 55%;
+    --muted: 140 16% 13%;
+    --muted-foreground: 105 12% 68%;
 
-    --accent: 260 70% 65%;
-    --accent-foreground: 210 20% 95%;
+    --accent: 41 82% 68%;
+    --accent-foreground: 35 60% 8%;
 
-    --destructive: 0 72% 55%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 8 75% 62%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 220 16% 18%;
-    --input: 220 16% 18%;
-    --ring: 165 80% 48%;
+    --border: 110 14% 24%;
+    --input: 110 14% 24%;
+    --ring: 41 82% 68%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
-    --cnn-color: 200 85% 58%;
-    --xgboost-color: 35 90% 55%;
-    --cat-color: 330 75% 60%;
-    --dog-color: 200 80% 55%;
-    --bird-color: 140 65% 50%;
+    --cnn-color: 178 60% 60%;
+    --xgboost-color: 41 82% 68%;
+    --cat-color: 41 82% 68%;
+    --dog-color: 41 82% 68%;
+    --bird-color: 41 82% 68%;
 
-    --glow-primary: 0 0 40px hsl(165 80% 48% / 0.15);
-    --glow-accent: 0 0 40px hsl(260 70% 65% / 0.15);
-
-    --sidebar-background: 220 18% 8%;
-    --sidebar-foreground: 210 20% 85%;
-    --sidebar-primary: 165 80% 48%;
-    --sidebar-primary-foreground: 220 20% 6%;
-    --sidebar-accent: 220 16% 14%;
-    --sidebar-accent-foreground: 210 20% 85%;
-    --sidebar-border: 220 16% 18%;
-    --sidebar-ring: 165 80% 48%;
+    --sidebar-background: 140 30% 6%;
+    --sidebar-foreground: 95 25% 90%;
+    --sidebar-primary: 41 82% 68%;
+    --sidebar-primary-foreground: 35 60% 8%;
+    --sidebar-accent: 140 18% 13%;
+    --sidebar-accent-foreground: 95 25% 90%;
+    --sidebar-border: 110 14% 24%;
+    --sidebar-ring: 41 82% 68%;
   }
+}
+
+html {
+  background: hsl(140 30% 4%);
 }
 
 @layer base {
@@ -62,47 +66,20 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', sans-serif;
+    @apply bg-transparent text-foreground font-sans antialiased;
   }
 
-  code, .font-mono {
-    font-family: 'JetBrains Mono', monospace;
+  h1, h2, .font-display {
+    font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 }
 
 @layer utilities {
-  .glass-card {
-    @apply bg-card/80 backdrop-blur-xl border border-border/50 rounded-xl;
+  .panel {
+    @apply bg-card/85 backdrop-blur-md border border-border rounded-xl;
   }
-
-  .glow-primary {
-    box-shadow: var(--glow-primary);
-  }
-
-  .glow-accent {
-    box-shadow: var(--glow-accent);
-  }
-
-  .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent;
-  }
-
-  .animate-pulse-glow {
-    animation: pulse-glow 2s ease-in-out infinite;
-  }
-}
-
-@keyframes pulse-glow {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 1; }
-}
-
-@keyframes float-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-float-up {
-  animation: float-up 0.6s ease-out forwards;
 }

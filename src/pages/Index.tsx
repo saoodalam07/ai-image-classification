@@ -1,18 +1,15 @@
-import { useState, useRef, useEffect } from "react";
-import { Sparkles, Brain, Layers, Zap } from "lucide-react";
+import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import ImageUpload from "@/components/ImageUpload";
 import ClassificationResults, { type ClassificationResult } from "@/components/ClassificationResults";
 import PipelineSteps from "@/components/PipelineSteps";
 import { classifyImage } from "@/lib/classifier";
-import heroBg from "@/assets/hero-bg.jpg";
 
 const Index = () => {
   const [preview, setPreview] = useState<string | null>(null);
   const [isClassifying, setIsClassifying] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [activeStep, setActiveStep] = useState(-1);
-  const resultRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   const handleImageSelect = async (_file: File, dataUrl: string) => {
@@ -21,18 +18,16 @@ const Index = () => {
     setIsClassifying(true);
     setActiveStep(0);
 
-    const stepDelays = [0, 400, 800, 1200, 1600];
-    stepDelays.forEach((delay, i) => {
+    [0, 400, 800, 1200, 1600].forEach((delay, i) => {
       setTimeout(() => setActiveStep(i), delay);
     });
 
     try {
-      const res = await classifyImage(dataUrl);
-      setResult(res);
+      setResult(await classifyImage(dataUrl));
     } catch (err) {
       toast({
-        title: "Classification Failed",
-        description: err instanceof Error ? err.message : "Something went wrong",
+        title: "Couldn't classify this image",
+        description: err instanceof Error ? err.message : "Something went wrong. Try again.",
         variant: "destructive",
       });
       setActiveStep(-1);
@@ -47,130 +42,67 @@ const Index = () => {
     setActiveStep(-1);
   };
 
-  useEffect(() => {
-    if (result && resultRef.current) {
-      resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [result]);
-
   return (
-    <div className="min-h-screen bg-background">
-      {/* Hero */}
-      <div className="relative overflow-hidden">
-        <div className="absolute inset-0">
-          <img src={heroBg} alt="" className="w-full h-full object-cover opacity-30" width={1920} height={800} />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/80 to-background" />
-        </div>
-
-        <div className="relative max-w-6xl mx-auto px-4 pt-12 pb-8">
-          {/* Nav */}
-          <nav className="flex items-center justify-between mb-16">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
-                <Brain className="w-5 h-5 text-primary" />
-              </div>
-              <span className="font-bold text-lg text-foreground">VisionAI</span>
-            </div>
-            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-              <a href="#classify" className="hover:text-foreground transition-colors">Classify</a>
-              <a href="#pipeline" className="hover:text-foreground transition-colors">Pipeline</a>
-            </div>
-          </nav>
-
-          {/* Hero Text */}
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-medium mb-6">
-              <Sparkles className="w-3.5 h-3.5" />
-              OpenCV + CNN + XGBoost Pipeline
-            </div>
-            <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-4">
-              <span className="text-foreground">AI Image</span>
-              <br />
-              <span className="gradient-text">Classification</span>
-            </h1>
-            <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-              Classify images of cats, dogs, and birds using a hybrid deep learning pipeline
-              combining CNN feature extraction with XGBoost ensemble classification.
-            </p>
-          </div>
-
-          {/* Stats */}
-          <div className="flex items-center justify-center gap-8 md:gap-16 text-center mb-8">
-            {[
-              { icon: Layers, label: "CNN Layers", value: "16" },
-              { icon: Zap, label: "Accuracy", value: "96.4%" },
-              { icon: Brain, label: "Parameters", value: "14.7M" },
-            ].map((s) => (
-              <div key={s.label} className="flex flex-col items-center gap-1">
-                <s.icon className="w-4 h-4 text-primary mb-1" />
-                <span className="text-xl font-bold font-mono text-foreground">{s.value}</span>
-                <span className="text-xs text-muted-foreground">{s.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+    <div className="relative flex min-h-screen flex-col">
+      {/* Jungle portal background: the portal stays clear in the middle, text sits over the trees */}
+      <div className="fixed inset-0 -z-10 bg-background" aria-hidden="true">
+        <video
+          className="h-full w-full object-cover motion-reduce:hidden"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          poster="/bg/jungle-portal-poster.webp"
+        >
+          <source src="/bg/jungle-portal.webm" type="video/webm" />
+          <source src="/bg/jungle-portal.mp4" type="video/mp4" />
+        </video>
+        <img
+          src="/bg/jungle-portal-poster.webp"
+          alt=""
+          className="hidden h-full w-full object-cover motion-reduce:block"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/85 via-background/20 to-background/80" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background/70 via-transparent to-background/40" />
       </div>
 
-      {/* Pipeline */}
-      <div id="pipeline" className="max-w-4xl mx-auto px-4 py-8">
-        <div className="glass-card p-5">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">
-            Processing Pipeline
-          </h2>
-          <PipelineSteps activeStep={activeStep} />
-        </div>
-      </div>
+      <header className="px-6 pt-7 md:px-12">
+        <span className="font-display text-xl font-semibold tracking-tight">WildLens</span>
+      </header>
 
-      {/* Classifier */}
-      <div id="classify" className="max-w-6xl mx-auto px-4 py-8 pb-20">
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* Left: Upload */}
-          <div className="space-y-4">
-            <h2 className="text-xl font-bold text-foreground">Upload Image</h2>
-            <p className="text-sm text-muted-foreground">
-              Upload a photo to classify it as cat, dog, or bird.
-            </p>
-            <ImageUpload
-              onImageSelect={handleImageSelect}
-              preview={preview}
-              onClear={handleClear}
-            />
+      <main className="grid flex-1 items-center gap-10 px-6 py-10 md:px-12 lg:grid-cols-[minmax(0,26rem)_1fr_minmax(0,29rem)] lg:py-16">
+        <section>
+          <h1 className="text-[clamp(2.5rem,5.2vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
+            Is it a cat, a dog or a bird?
+          </h1>
+          <p className="mt-5 max-w-sm text-lg leading-relaxed text-foreground/75">
+            Add a photo and WildLens tells you which one it is, with a confidence score for each.
+          </p>
+        </section>
 
-            {isClassifying && (
-              <div className="glass-card p-5 text-center">
-                <div className="flex items-center justify-center gap-3">
-                  <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                  <span className="text-sm text-muted-foreground">
-                    Running inference pipeline...
-                  </span>
-                </div>
-              </div>
-            )}
+        <div className="hidden lg:block" aria-hidden="true" />
+
+        <section id="classify" className="panel p-4 sm:p-5">
+          <ImageUpload onImageSelect={handleImageSelect} preview={preview} onClear={handleClear} />
+
+          {(isClassifying || result) && (
+            <div className="mt-6">
+              {isClassifying ? (
+                <p className="text-sm text-muted-foreground" role="status">
+                  Analysing your photo…
+                </p>
+              ) : (
+                result && <ClassificationResults result={result} onRetry={handleClear} />
+              )}
+            </div>
+          )}
+
+          <div className="mt-6 border-t border-border pt-5">
+            <PipelineSteps activeStep={activeStep} />
           </div>
-
-          {/* Right: Results */}
-          <div ref={resultRef}>
-            {result ? (
-              <div>
-                <h2 className="text-xl font-bold text-foreground mb-4">Results</h2>
-                <ClassificationResults result={result} />
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center text-muted-foreground">
-                  <Brain className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                  <p className="text-sm">Upload an image to see classification results</p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
-        <p>VisionAI — OpenCV • CNN • XGBoost Classification Pipeline</p>
-      </footer>
+        </section>
+      </main>
     </div>
   );
 };

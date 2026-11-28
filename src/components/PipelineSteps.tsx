@@ -1,54 +1,39 @@
-import { Camera, Cpu, Brain, TreePine, CheckCircle2 } from "lucide-react";
-
 const steps = [
-  { icon: Camera, label: "Input", desc: "Image Capture" },
-  { icon: Cpu, label: "OpenCV", desc: "Preprocessing" },
-  { icon: Brain, label: "CNN", desc: "Feature Extract" },
-  { icon: TreePine, label: "XGBoost", desc: "Classification" },
-  { icon: CheckCircle2, label: "Result", desc: "Prediction" },
+  { label: "Input", desc: "Image capture" },
+  { label: "OpenCV", desc: "Preprocessing" },
+  { label: "CNN", desc: "Features" },
+  { label: "XGBoost", desc: "Classification" },
+  { label: "Result", desc: "Prediction" },
 ];
 
-const PipelineSteps = ({ activeStep }: { activeStep: number }) => {
-  return (
-    <div className="flex items-center justify-between gap-1 md:gap-2">
-      {steps.map((step, i) => {
-        const Icon = step.icon;
-        const isActive = i <= activeStep;
-        return (
-          <div key={step.label} className="flex items-center gap-1 md:gap-2 flex-1">
-            <div className="flex flex-col items-center gap-1 flex-1">
-              <div
-                className={`p-2 md:p-2.5 rounded-xl transition-all duration-500 ${
-                  isActive
-                    ? "bg-primary/15 border border-primary/30 glow-primary"
-                    : "bg-muted border border-border"
-                }`}
-              >
-                <Icon
-                  className={`w-4 h-4 md:w-5 md:h-5 transition-colors duration-500 ${
-                    isActive ? "text-primary" : "text-muted-foreground"
-                  }`}
-                />
-              </div>
-              <div className="text-center">
-                <p className={`text-[10px] md:text-xs font-semibold ${isActive ? "text-foreground" : "text-muted-foreground"}`}>
-                  {step.label}
-                </p>
-                <p className="text-[9px] md:text-[10px] text-muted-foreground hidden sm:block">{step.desc}</p>
-              </div>
-            </div>
+const PipelineSteps = ({ activeStep }: { activeStep: number }) => (
+  <ol className="flex items-start" aria-label="Processing pipeline">
+    {steps.map((step, i) => {
+      const done = i <= activeStep;
+      return (
+        <li key={step.label} className="flex-1 min-w-0">
+          <div className="flex items-center">
+            <span
+              className={`h-2 w-2 rounded-full shrink-0 transition-colors duration-500 ${
+                done ? "bg-primary" : "bg-foreground/25"
+              }`}
+            />
             {i < steps.length - 1 && (
-              <div
-                className={`h-px flex-shrink-0 w-4 md:w-6 mt-[-16px] transition-colors duration-500 ${
-                  i < activeStep ? "bg-primary" : "bg-border"
+              <span
+                className={`h-px flex-1 mx-2 transition-colors duration-500 ${
+                  i < activeStep ? "bg-primary" : "bg-foreground/15"
                 }`}
               />
             )}
           </div>
-        );
-      })}
-    </div>
-  );
-};
+          <p className={`mt-2 text-xs font-medium ${done ? "text-foreground" : "text-muted-foreground"}`}>
+            {step.label}
+          </p>
+          <p className="text-[11px] text-muted-foreground hidden sm:block truncate">{step.desc}</p>
+        </li>
+      );
+    })}
+  </ol>
+);
 
 export default PipelineSteps;
